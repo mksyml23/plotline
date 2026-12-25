@@ -79,7 +79,8 @@ is extra. No provider, account or API key has been selected or configured.
 | `ANTHROPIC_API_KEY` | Server only. Without it, the tutor and course generator use labelled sample content. |
 | `ANTHROPIC_MODEL` | Default `claude-sonnet-5-6`; used by the tutor and course generator. |
 | `ANTHROPIC_EFFORT` | Default `low`. `none` omits the setting. |
-| `TUTOR_LIMIT_PER_CLIENT`, `TUTOR_LIMIT_GLOBAL` | Requests per hour (60 and 300). |
+| `PLOTLINE_AI_ENABLED` | Set to `false` for a server-side kill switch that keeps the tutor and course generator in demo mode. |
+| `TUTOR_LIMIT_PER_CLIENT`, `TUTOR_LIMIT_GLOBAL` | Combined tutor and course requests per hour (60 per client and 300 globally by default). |
 
 Tutor demo mode is not AI: it returns notes written in the lesson file. Course demo mode uses a fixed
 sample course and clearly labels it as a demo.
@@ -111,7 +112,8 @@ The standalone tutor page is currently written around one lesson.
   `DATABASE_PATH` (default `data/plotline.db`). A persistent disk or managed database is not configured;
   Render's current free web-service setup can lose account data.
 - Password reset and email verification are not available. Before real students use the service, publish
-  a privacy notice, settle consent requirements for minors (including GDPR), and set an AI spending limit.
+  reviewed privacy terms, settle consent requirements for minors (including GDPR), and configure durable AI
+  usage tracking and limits.
 - Interface text and built-in content support English and Dutch. Generated courses can be requested
   in other languages, but those languages are not available for the interface.
 - Answers are checked in the browser, so a determined student can read them. Do not use this for grading.
@@ -119,7 +121,8 @@ The standalone tutor page is currently written around one lesson.
   not coordinate across instances. Login limits are per email, and AI route client identity currently
   uses the first `X-Forwarded-For` value; confirm the proxy overwrites or safely constructs that header
   before relying on those limits. Production multi-instance use needs a shared limiter and verified
-  trusted-proxy client identity.
+  trusted-proxy client identity. The AI limits bound requests, not token usage or spend; they are not
+  associated with accounts and do not persist across restarts.
 - Registration currently reports when an email is already in use (HTTP 409), so it can be used to
   enumerate registered addresses. Pair email verification with a non-enumerating registration flow
   before opening real-user registration.

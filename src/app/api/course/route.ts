@@ -1,7 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { buildPrompt, demoOutline, demoUnit, parseOutline, parseRequest, parseUnit, unitKeys } from "@/lib/course";
 import { isSameOrigin, readLimited } from "@/lib/http";
-import { allowRequest } from "@/lib/tutor/rateLimit";
+import { allowRequest, configuredRequestLimits } from "@/lib/tutor/rateLimit";
+import { isAiEnabled } from "@/lib/tutor/provider";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,11 +24,11 @@ export async function POST(request: Request) {
   if (body.outline && (!outline || !key || !unitKeys(outline).includes(key))) return fail("Unknown lesson.", 400);
 
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
-  if (!apiKey || process.env.TUTOR_PROVIDER === "demo")
+  if (!isAiEnabled() || !apiKey || process.env.TUTOR_PROVIDER === "demo")
     return Response.json({ demo: true, data: outline ? demoUnit : demoOutline }, { headers: { "Cache-Control": "no-store" } });
 
   const client = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
-  if (!allowRequest(`course:${client}`, { perClient: 60, global: 300 }))
+  if (!allowRequest(client, configuredRequestLimits()))
     return fail("Hourly limit reached. Try again later.", 429);
 
   try {

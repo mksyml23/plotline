@@ -6,14 +6,25 @@ import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/instrument-sans";
 import "./globals.css";
 import { Header } from "@/components/Chrome";
+import { Footer } from "@/components/Footer";
 import { SkipLink } from "@/components/SkipLink";
+import { BRAND } from "@/lib/brand";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { t } = await serverI18n();
+  const { t, locale } = await serverI18n();
+  const title = `${BRAND.name} — ${t(BRAND.tagline)}`;
+  const description = t("Interactive lessons and AI-assisted courses, built around how you learn.");
   return {
-    title: { default: t("Plotline: see the maths move"), template: "%s | Plotline" },
-    description: t("Interactive maths lessons with live graphs, instant feedback and a tutor."),
+    title: { default: title, template: `%s | ${BRAND.name}` },
+    description,
     icons: { icon: "/icon.svg" },
+    openGraph: {
+      title,
+      description,
+      siteName: BRAND.name,
+      type: "website",
+      locale: locale === "nl" ? "nl_NL" : "en_US",
+    },
   };
 }
 
@@ -34,6 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <SkipLink />
         <Header />
         <main id="main" tabIndex={-1}>{children}</main>
+        <Footer />
         </LocaleProvider>
       </body>
     </html>

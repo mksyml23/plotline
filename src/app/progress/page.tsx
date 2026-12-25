@@ -3,7 +3,7 @@ import { serverI18n } from "@/lib/locale";
 import { ProgressOverview } from "@/components/ProgressOverview";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await serverI18n()).t("Progress") };
+  return { title: (await serverI18n()).t("Progress"), robots: { index: false, follow: false } };
 }
 
 export default async function Page() {

@@ -1,5 +1,5 @@
 import { getTutorProvider } from "@/lib/tutor/provider";
-import { allowRequest } from "@/lib/tutor/rateLimit";
+import { allowRequest, configuredRequestLimits } from "@/lib/tutor/rateLimit";
 import { isSameOrigin, readLimited } from "@/lib/http";
 import type { TutorEvent } from "@/lib/tutor/types";
 import { parseTutorRequest } from "@/lib/tutor/validate";
@@ -38,11 +38,7 @@ export async function POST(request: Request) {
       request.headers.get("cf-connecting-ip") ||
       request.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
       "unknown";
-    const limits = {
-      perClient: Number(process.env.TUTOR_LIMIT_PER_CLIENT) || 60,
-      global: Number(process.env.TUTOR_LIMIT_GLOBAL) || 300,
-    };
-    if (!allowRequest(client, limits)) return fail("The tutor has reached its hourly limit. Try again later.", 429);
+    if (!allowRequest(client, configuredRequestLimits())) return fail("The tutor has reached its hourly limit. Try again later.", 429);
   }
 
   const encoder = new TextEncoder();

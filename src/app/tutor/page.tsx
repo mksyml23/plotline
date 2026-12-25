@@ -6,7 +6,7 @@ import { TutorChat } from "@/components/TutorChat";
 import { lessons } from "@/content/catalog";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await serverI18n()).t("Tutor") };
+  return { title: (await serverI18n()).t("Tutor"), robots: { index: false, follow: false } };
 }
 
 export default async function Page() {

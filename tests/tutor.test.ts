@@ -3,7 +3,7 @@ import { GET, POST } from "@/app/api/tutor/route";
 import { emptyProgress, applyEvent, lessonStatus } from "@/lib/progress";
 import { lessons } from "@/content/catalog";
 import { buildSystemPrompt } from "@/lib/tutor/prompt";
-import { allowRequest, resetLimits } from "@/lib/tutor/rateLimit";
+import { allowRequest, configuredRequestLimits, resetLimits } from "@/lib/tutor/rateLimit";
 import { parseTutorRequest } from "@/lib/tutor/validate";
 import type { TutorRequest } from "@/lib/tutor/types";
 
@@ -44,6 +44,12 @@ describe("tutor API without a key", () => {
     const events = (await res.text()).trim().split("\n").map((l) => JSON.parse(l));
     expect(events[0].text).toContain("Linear growth");
     expect(events.at(-1)).toEqual({ type: "done" });
+  });
+
+  it("keeps live AI disabled when the server kill switch is off", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+    vi.stubEnv("PLOTLINE_AI_ENABLED", "false");
+    expect(await GET().json()).toEqual({ mode: "demo" });
   });
 
   it("rejects bad input", async () => {
@@ -91,6 +97,11 @@ describe("tutor request handling", () => {
     expect(allowRequest("b", limits, 0)).toBe(true);
     expect(allowRequest("c", limits, 0)).toBe(false);
     expect(allowRequest("a", limits, 3_600_001)).toBe(true);
+  });
+
+  it("reads only positive safe hourly limits from configuration", () => {
+    expect(configuredRequestLimits({ TUTOR_LIMIT_PER_CLIENT: "12", TUTOR_LIMIT_GLOBAL: "80" })).toEqual({ perClient: 12, global: 80 });
+    expect(configuredRequestLimits({ TUTOR_LIMIT_PER_CLIENT: "-1", TUTOR_LIMIT_GLOBAL: "not-a-number" })).toEqual({ perClient: 60, global: 300 });
   });
 });
 

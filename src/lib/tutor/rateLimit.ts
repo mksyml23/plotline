@@ -5,6 +5,17 @@
 const WINDOW = 60 * 60 * 1000;
 const hits = new Map<string, number[]>();
 
+export function configuredRequestLimits(env: Record<string, string | undefined> = process.env) {
+  const limit = (value: string | undefined, fallback: number) => {
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
+  };
+  return {
+    perClient: limit(env.TUTOR_LIMIT_PER_CLIENT, 60),
+    global: limit(env.TUTOR_LIMIT_GLOBAL, 300),
+  };
+}
+
 function recent(key: string, now: number): number[] {
   return (hits.get(key) ?? []).filter((t) => now - t < WINDOW);
 }
