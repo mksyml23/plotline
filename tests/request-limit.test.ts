@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { POST as accountPost } from "../src/app/api/account/route";
 import { POST as coursePost } from "../src/app/api/course/route";
-import { readLimited } from "../src/lib/http";
+import { isSameOrigin, readLimited } from "../src/lib/http";
 
 function request(url: string, body: string) {
   return new Request(url, {
@@ -15,6 +15,21 @@ describe("bounded request bodies", () => {
   it("measures the limit in UTF-8 bytes", async () => {
     expect(await readLimited(request("http://test", "éé").body, 4)).toBe("éé");
     expect(await readLimited(request("http://test", "éé").body, 3)).toBeNull();
+  });
+
+  it("allows same-origin writes and rejects cross-origin browser writes", () => {
+    expect(isSameOrigin(new Request("http://test/api/account", {
+      method: "POST",
+      headers: { origin: "http://test", "sec-fetch-site": "same-origin" },
+    }))).toBe(true);
+    expect(isSameOrigin(new Request("http://test/api/account", {
+      method: "POST",
+      headers: { origin: "https://attacker.example", "sec-fetch-site": "same-site" },
+    }))).toBe(false);
+    expect(isSameOrigin(new Request("http://test/api/account", {
+      method: "POST",
+      headers: { "sec-fetch-site": "cross-site" },
+    }))).toBe(false);
   });
 
   it("cancels the request stream as soon as the byte limit is exceeded", async () => {

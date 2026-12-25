@@ -87,9 +87,11 @@ export function ProgressOverview() {
         <h2>{t("Your data")}</h2>
         <p>
           {sync.status === "synced" ? t("Lesson progress is saved to your account ({email}) and in this browser.", { email: sync.email! })
+            : sync.status === "error" && sync.reason === "expired" ? t("Your account session expired. Progress is saved in this browser; log in again to sync.")
             : sync.status === "error" ? t("Couldn't sync with your account. Progress is saved in this browser.")
             : t("Progress is saved only in this browser. Log in to sync it across devices.")}
         </p>
+        {sync.status === "error" && sync.reason === "expired" && <Link href="/account">{t("Log in")}</Link>}
         {confirming && sync.status !== "local" && <p>{t("This also erases lesson progress saved to your account.")}</p>}
         {confirming ? (
           <div className="question-actions">

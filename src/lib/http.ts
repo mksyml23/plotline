@@ -20,3 +20,17 @@ export async function readLimited(body: ReadableStream<Uint8Array> | null, maxBy
     text += decoder.decode(value, { stream: true });
   }
 }
+
+/** Rejects browser cross-site writes; absent Origin remains valid for non-browser clients. */
+export function isSameOrigin(request: Request): boolean {
+  if (request.headers.get("sec-fetch-site") === "cross-site") return false;
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  try {
+    const parsed = new URL(origin);
+    const host = request.headers.get("host") ?? new URL(request.url).host;
+    return (parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.host.toLowerCase() === host.toLowerCase();
+  } catch {
+    return false;
+  }
+}

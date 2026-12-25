@@ -1,6 +1,6 @@
 import { getTutorProvider } from "@/lib/tutor/provider";
 import { allowRequest } from "@/lib/tutor/rateLimit";
-import { readLimited } from "@/lib/http";
+import { isSameOrigin, readLimited } from "@/lib/http";
 import type { TutorEvent } from "@/lib/tutor/types";
 import { parseTutorRequest } from "@/lib/tutor/validate";
 
@@ -16,7 +16,7 @@ export function GET() {
 
 export async function POST(request: Request) {
   // Other websites must not be able to spend this server's API quota through visitors' browsers.
-  if (request.headers.get("sec-fetch-site") === "cross-site") return fail("Not allowed.", 403);
+  if (!isSameOrigin(request)) return fail("Not allowed.", 403);
   const type = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
   if (type !== "application/json") return fail("Send JSON.", 415);
   const raw = await readLimited(request.body, MAX_BODY);

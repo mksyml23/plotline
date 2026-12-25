@@ -30,7 +30,7 @@ function write(next: Progress) {
   listeners.forEach((l) => l());
 }
 
-export type SyncState = { status: "local" | "synced" | "error"; email?: string };
+export type SyncState = { status: "local" | "synced" | "error"; email?: string; reason?: "expired" | "unavailable" };
 let sync: SyncState = { status: "local" };
 const local: SyncState = { status: "local" };
 let queue = Promise.resolve();
@@ -40,7 +40,7 @@ export function syncProgress() {
   return (queue = queue.then(async () => {
     try {
       const me = await account();
-      if (!me.email) sync = local;
+      if (!me.email) sync = me.sessionExpired ? { status: "error", reason: "expired" } : local;
       else {
         claim(me.email);
         const res = (await account({ action: "progress", progress: read() })) as unknown as { progress: Progress };
@@ -48,7 +48,7 @@ export function syncProgress() {
         sync = { status: "synced", email: me.email };
       }
     } catch {
-      sync = { status: "error" };
+      sync = { status: "error", reason: "unavailable" };
     }
     listeners.forEach((l) => l());
   }));

@@ -7,7 +7,7 @@ export async function account(body?: object) {
   const res = await fetch("/api/account", body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.error || "The account service did not respond.");
-  return json as { email: string | null; courses: Course[] };
+  return json as { email: string | null; courses: Course[]; sessionExpired?: boolean };
 }
 
 const local = (): Course[] => JSON.parse(localStorage.getItem(STORE) || "[]");

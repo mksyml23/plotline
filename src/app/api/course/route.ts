@@ -1,16 +1,16 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { buildPrompt, demoOutline, demoUnit, parseOutline, parseRequest, parseUnit, unitKeys } from "@/lib/course";
-import { readLimited } from "@/lib/http";
+import { isSameOrigin, readLimited } from "@/lib/http";
 import { allowRequest } from "@/lib/tutor/rateLimit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const fail = (error: string, status: number) => Response.json({ error }, { status });
+const fail = (error: string, status: number) => Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function POST(request: Request) {
-  if (request.headers.get("sec-fetch-site") === "cross-site") return fail("Not allowed.", 403);
-  if (!request.headers.get("content-type")?.startsWith("application/json")) return fail("Send JSON.", 415);
+  if (!isSameOrigin(request)) return fail("Not allowed.", 403);
+  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") return fail("Send JSON.", 415);
   const raw = await readLimited(request.body, 20_000);
   if (raw === null) return fail("That request is too long.", 413);
   let body: { request?: unknown; outline?: unknown; key?: unknown };
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
 
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey || process.env.TUTOR_PROVIDER === "demo")
-    return Response.json({ demo: true, data: outline ? demoUnit : demoOutline });
+    return Response.json({ demo: true, data: outline ? demoUnit : demoOutline }, { headers: { "Cache-Control": "no-store" } });
 
   const client = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
   if (!allowRequest(`course:${client}`, { perClient: 60, global: 300 }))
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     const text = message.content.map((b) => (b.type === "text" ? b.text : "")).join("");
     const json: unknown = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
     const data = outline ? parseUnit(json) : parseOutline(json);
-    return data ? Response.json({ demo: false, data }) : fail("The course came back incomplete. Try again.", 502);
+    return data ? Response.json({ demo: false, data }, { headers: { "Cache-Control": "no-store" } }) : fail("The course came back incomplete. Try again.", 502);
   } catch (error) {
     console.error("Course generation failed:", error instanceof Error ? error.message : error);
     return fail("Generation failed. Your saved lessons are safe. Try again.", 502);

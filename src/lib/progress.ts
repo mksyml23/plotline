@@ -1,4 +1,5 @@
 import type { Lesson, Section } from "@/content/types";
+import { lessons } from "@/content/catalog";
 
 export interface QuestionRecord {
   attempts: number;
@@ -109,37 +110,79 @@ export function lessonStatus(lesson: Lesson, p: LessonProgress = emptyLesson) {
 }
 
 export function isProgress(value: unknown): value is Progress {
-  if (!value || typeof value !== "object") return false;
-  const v = value as Progress;
+  if (!isRecord(value)) return false;
+  const v = value;
   return (
     v.version === 1 &&
-    !!v.lessons &&
-    typeof v.lessons === "object" &&
-    Object.values(v.lessons).every(
-      (l) => !!l && Array.isArray(l.visited) && !!l.questions && !!l.misconceptions,
+    (v.resetAt === undefined || nonNegative(v.resetAt)) &&
+    isRecord(v.lessons) &&
+    Object.values(v.lessons).every((lesson) =>
+      isRecord(lesson) &&
+      Array.isArray(lesson.visited) &&
+      lesson.visited.length <= 200 &&
+      lesson.visited.every((section) => typeof section === "string" && section.length <= 200) &&
+      isRecord(lesson.questions) &&
+      Object.keys(lesson.questions).length <= 500 &&
+      Object.values(lesson.questions).every((question) =>
+        isRecord(question) &&
+        Number.isSafeInteger(question.attempts) &&
+        (question.attempts as number) >= 0 &&
+        typeof question.solved === "boolean",
+      ) &&
+      isRecord(lesson.misconceptions) &&
+      Object.keys(lesson.misconceptions).length <= 500 &&
+      Object.values(lesson.misconceptions).every((count) => Number.isSafeInteger(count) && (count as number) >= 0) &&
+      nonNegative(lesson.updatedAt) &&
+      (lesson.lastSection === undefined || (typeof lesson.lastSection === "string" && lesson.lastSection.length <= 200)) &&
+      (lesson.check === undefined ||
+        (isRecord(lesson.check) &&
+          Number.isSafeInteger(lesson.check.last) &&
+          Number.isSafeInteger(lesson.check.best) &&
+          Number.isSafeInteger(lesson.check.total) &&
+          (lesson.check.last as number) >= 0 &&
+          (lesson.check.best as number) >= (lesson.check.last as number) &&
+          (lesson.check.total as number) >= (lesson.check.best as number)))
     )
   );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function nonNegative(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
 /** Combines two copies without losing work. Also rebuilds every field, so it sanitises untrusted input. */
 export function mergeProgress(a: Progress, b: Progress, lessonIds: string[]): Progress {
   const num = (v: unknown) => (typeof v === "number" && v > 0 && Number.isFinite(v) ? v : 0);
-  const resetAt = Math.max(num(a.resetAt), num(b.resetAt));
+  const now = Date.now();
+  const timestamp = (v: unknown) => (num(v) <= now + 86_400_000 ? num(v) : 0);
+  const resetAt = Math.max(timestamp(a.resetAt), timestamp(b.resetAt));
   const out: Progress = { version: 1, resetAt, lessons: {} };
   for (const id of lessonIds) {
-    const copies = [a.lessons[id], b.lessons[id]].filter((l) => l && num(l.updatedAt) > resetAt) as LessonProgress[];
+    const definition = lessons[id];
+    if (!definition) continue;
+    const sections = new Set(definition.sections.map((section) => section.id));
+    const questions = new Set(definition.sections.flatMap((section) => ("questions" in section ? section.questions.map((q) => q.id) : [])));
+    const misconceptions = new Set(Object.keys(definition.misconceptions));
+    const copies = [a.lessons[id], b.lessons[id]].filter((l) => l && timestamp(l.updatedAt) > resetAt) as LessonProgress[];
     if (!copies.length) continue;
     copies.sort((x, y) => x.updatedAt - y.updatedAt);
     const next: LessonProgress = { visited: [], questions: {}, misconceptions: {}, updatedAt: 0 };
     for (const c of copies) {
       next.updatedAt = c.updatedAt;
-      next.visited = [...new Set([...next.visited, ...c.visited.filter((v) => typeof v === "string")])];
-      if (typeof c.lastSection === "string") next.lastSection = c.lastSection;
+      next.visited = [...new Set([...next.visited, ...c.visited.filter((v) => sections.has(v))])];
+      if (typeof c.lastSection === "string" && sections.has(c.lastSection)) next.lastSection = c.lastSection;
       for (const [q, r] of Object.entries(c.questions)) {
+        if (!questions.has(q)) continue;
         const old = next.questions[q];
         next.questions[q] = { attempts: Math.max(num(r?.attempts), old?.attempts ?? 0), solved: r?.solved === true || !!old?.solved };
       }
-      for (const [m, n] of Object.entries(c.misconceptions)) next.misconceptions[m] = Math.max(num(n), next.misconceptions[m] ?? 0);
+      for (const [m, n] of Object.entries(c.misconceptions)) {
+        if (misconceptions.has(m)) next.misconceptions[m] = Math.max(num(n), next.misconceptions[m] ?? 0);
+      }
       if (c.check) next.check = { last: num(c.check.last), best: Math.max(num(c.check.best), next.check?.best ?? 0), total: num(c.check.total) };
     }
     out.lessons[id] = next;
